@@ -1,0 +1,53 @@
+name: Build ASTC Converter APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract source code
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -q ASTC-Converter-source.zip -d source
+
+      - name: Find Gradle wrapper
+        id: gradle
+        run: |
+          WRAPPER=$(find "$GITHUB_WORKSPACE/source" -type f -name gradlew | head -n 1)
+          if [ -z "$WRAPPER" ]; then
+            echo "Gradle wrapper not found!"
+            exit 1
+          fi
+          echo "dir=$(dirname "$WRAPPER")" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        run: |
+          cd "${{ steps.gradle.outputs.dir }}"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTC-Converter-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
